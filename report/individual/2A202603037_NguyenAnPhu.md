@@ -16,19 +16,26 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 
 | Cấu hình | Xóa | Thêm | Sửa | Chi phí |
 |---|---:|---:|---:|---:|
-| Gốc | | | | |
-| `best_config.json` | | | | |
+| Gốc (`score_thr=0.1`) | 83 | 3 | 4 | 29.9 |
+| `best_config.json` (`score_thr=0.5`) | 24 | 7 | 1 | 14.7 |
 
-- Tham số đã đổi trong `best_config.json`: ...
-- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra): ...
-- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: ...
+- Tham số đã đổi trong `best_config.json`: `score_thr` từ `0.1` lên `0.5`.
+- Kết quả leave-one-out:
+  - Bỏ `s01f47`: chọn `score_thr=0.5`, chi phí `3.8` (tốt nhất có thể `3.8`).
+  - Bỏ `s02f19`: chọn `score_thr=0.5`, chi phí `6.6` (tốt nhất có thể `6.6`).
+  - Bỏ `s03f46`: chọn `score_thr=0.5`, chi phí `4.3` (tốt nhất có thể `4.3`).
+- Cấu hình có vẻ ổn định trên 3 frame tune: cả ba lượt leave-one-out đều chọn `score_thr=0.5` và đạt chi phí tốt nhất trên frame bị bỏ ra. Tôi chọn cấu hình này vì tổng chi phí giảm từ `29.9` xuống `14.7`; tuy nhiên, kết quả mới chỉ kiểm chứng trên 3 frame và trong dải ngưỡng đã sweep.
 
 ## 3. Trước/sau (bước 8)
 
-![so sánh](../../d14_<ID>/compare/<frame>.jpg)
+![So sánh BEV frame s01f47](../../d14_037/compare/s01f47.jpg)
 
-- `scripts/pp_compare.py` báo giảm (hoặc tăng) ...% công sửa trên tập A.
-- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: ...
+![So sánh BEV frame s02f19](../../d14_037/compare/s02f19.jpg)
+
+![So sánh BEV frame s03f46](../../d14_037/compare/s03f46.jpg)
+
+- `scripts/pp_compare.py` báo chi phí giảm từ `29.9` xuống `14.7`, tương đương giảm `51%` công sửa trên tập A.
+- Dự đoán ở mục 1 đúng về xu hướng box thừa nhiều hơn box sót. Với cấu hình mới, số box phải xóa giảm từ `83` xuống `24`, nhưng số box phải thêm tăng từ `3` lên `7`; số box phải sửa giảm từ `4` xuống `1`. Tổng chi phí vẫn giảm `15.2` điểm vì số box thừa được lọc bớt đủ nhiều để bù cho 4 box sót tăng thêm.
 
 ## 4. Tập B
 
@@ -36,10 +43,12 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_<ID>/frames_B.txt --config d1
 
 | Xóa | Thêm | Sửa | Chi phí |
 |---:|---:|---:|---:|
-| | | | |
+| 55 | 11 | 4 | 29.5 |
 
-- Loại box tốn công sửa nhất ở tập B: ...
+- Loại box cần rà soát nhiều nhất ở tập B: `Car`. Prelabel có 124 box `Car`, trong khi GT có 92; nhóm `Cyclist` cũng chênh đáng kể (27 so với 10). Đây là so sánh số lượng theo lớp, không phải phân rã chính xác chi phí sửa theo lớp. GT còn có 5 `Bus` và 1 `Truck`, nhưng prelabel không xuất hai nhãn này nên cần kiểm tra và gán lại lớp phù hợp.
 
 ## 5. Giới hạn
 
-- Nêu ít nhất 2 giới hạn (ví dụ: chỉ 3 frame tune; model KITTI không có Truck/Bus; chi phí là công thức, chưa phải thời gian sửa thật): ...
+- Chỉ tune trên 3 frame tập A và sweep một số giá trị `score_thr` giới hạn; leave-one-out trên 3 frame chưa đủ bảo đảm cấu hình `0.5` sẽ tốt trên mọi tuyến đường hoặc dữ liệu khác.
+- Model PointPillars pretrained trên KITTI không có nhãn `Truck`/`Bus` trong đầu ra gốc; các xe này có thể bị dự đoán thành `Car`, nên vẫn cần người kiểm tra lớp và kích thước.
+- Chi phí `0.3 × xóa + 1.0 × thêm + 0.5 × sửa` là công thức ước lượng, không đo thời gian thao tác thực tế trên CVAT; kết quả cũng chỉ tính các box trong phạm vi chấm điểm 50 m.
